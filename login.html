@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Login - MOON Studio</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+  <style>
+    body { font-family: 'Segoe UI', sans-serif; background:#f8f9fa; }
+    .card { max-width:900px; margin:40px auto; box-shadow:0 6px 20px rgba(0,0,0,0.08); }
+    .auth-buttons .btn { min-width:110px; }
+    .small-note { font-size:0.9rem; color:#555; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="card p-4">
+      <div class="row">
+        <div class="col-md-6 border-end">
+          <h3>MOON Studio — Login</h3>
+          <div class="mb-3">
+            <label for="email" class="form-label">Email address</label>
+            <input type="email" id="email" class="form-control" placeholder="email@example.com">
+          </div>
+          <div class="mb-3">
+            <label for="password" class="form-label">Password</label>
+            <input type="password" id="password" class="form-control" placeholder="Your password">
+          </div>
+          <div class="d-flex gap-2 auth-buttons">
+            <button class="btn btn-primary" id="loginBtn">Login</button>
+            <button class="btn btn-outline-secondary" id="showSignUpBtn">Sign Up</button>
+            <button class="btn btn-outline-warning" id="showResetBtn">Forgot Password</button>
+          </div>
+        </div>
+
+        <div class="col-md-6 px-4">
+          <div id="signup-section" style="display:none">
+            <h4>Create account</h4>
+            <input id="newEmail" class="form-control mb-2" placeholder="Enter email">
+            <input id="newPassword" type="password" class="form-control mb-2" placeholder="Enter password">
+            <button id="signUpBtn" class="btn btn-success">Register & Login</button>
+          </div>
+
+          <div id="reset-section" style="display:none">
+            <h4>Reset password</h4>
+            <input id="resetEmail" class="form-control mb-2" placeholder="Registered email">
+            <input id="newResetPassword" type="password" class="form-control mb-2" placeholder="New password">
+            <button id="resetBtn" class="btn btn-danger">Reset Password</button>
+          </div>
+
+          <div id="info" class="mt-3"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ====== Unified auth script (embed after jQuery) ====== -->
+  <script>
+  (function () {
+      const KEY_LOGGED = 'loggedIn';
+      const KEY_USER = 'currentUser';
+      const KEY_USERS = 'users';
+
+      function isLoggedIn(){ return localStorage.getItem(KEY_LOGGED) === 'true'; }
+      function getCurrentUser(){ return localStorage.getItem(KEY_USER) || null; }
+      function setLogin(email){ localStorage.setItem(KEY_LOGGED, 'true'); localStorage.setItem(KEY_USER, email); renderAuthButton(); }
+      function logout(redirectToLogin = true){ localStorage.removeItem(KEY_LOGGED); localStorage.removeItem(KEY_USER); renderAuthButton(); if (redirectToLogin) window.location.href = 'login.html'; }
+
+      function renderAuthButton(){
+          let $a = $('#authLink');
+          if ($a.length === 0) {
+              const $c = $('header').find('a[href="login.html"]');
+              if ($c.length) { $a = $c.first(); $a.attr('id','authLink'); }
+              else { const $all = $('a[href="login.html"]'); if ($all.length) { $a = $all.first(); $a.attr('id','authLink'); } }
+          }
+          if ($a.length === 0) return;
+
+          if (isLoggedIn()) {
+              const name = getCurrentUser();
+              $a.attr('href','#').attr('title','Logout').html('<i class="fas fa-sign-out-alt"></i> <span class="auth-label">Logout</span>');
+          } else {
+              $a.attr('href','login.html').attr('title','Login').html('<i class="fas fa-user"></i> <span class="auth-label">Login</span>');
+          }
+      }
+
+      function bindAuthAction(){
+          $(document).on('click', '#authLink', function (e) {
+              if (isLoggedIn()) {
+                  e.preventDefault();
+                  if (confirm('Are you sure you want to log out?')) {
+                      logout(true);
+                  }
+              }
+              // If not logged in, default link behavior will navigate to login.html
+          });
+      }
+
+      function requireLogin(){
+          if (!isLoggedIn()) {
+              const current = window.location.pathname.split('/').pop() + window.location.search;
+              const redirect = encodeURIComponent(current);
+              window.location.href = `login.html?redirect=${redirect}`;
+          }
+      }
+
+      function redirectIfLoggedIn(){
+          if (isLoggedIn()) {
+              window.location.href = 'homepage.html';
+          }
+      }
+
+      function ensureDefaultUser(){
+          let users = JSON.parse(localStorage.getItem(KEY_USERS) || '[]');
+          if (!Array.isArray(users) || users.length === 0) {
+              users = [{ email: 'user@example.com', password: 'Abcdef1@' }];
+              localStorage.setItem(KEY_USERS, JSON.stringify(users));
+          }
+      }
+
+      window.MoonAuth = {
+          isLoggedIn,
+          getCurrentUser,
+          setLogin,
+          logout,
+          renderAuthButton,
+          bindAuthAction,
+          requireLogin,
+          redirectIfLoggedIn,
+          ensureDefaultUser,
+          signUp: function(email, password){
+              const r = /^(?=.*[A-Z])(?=.*\d)(?=.*[._@]).{8,}$/;
+              if (!r.test(password)) return { ok:false, msg:'Password must be at least 8 characters, include an uppercase letter, a number and a symbol (._@).' };
+              let users = JSON.parse(localStorage.getItem(KEY_USERS) || '[]');
+              if (users.some(u => u.email === email)) return { ok:false, msg:'Email already registered' };
+              users.push({ email, password });
+              localStorage.setItem(KEY_USERS, JSON.stringify(users));
+              return { ok:true };
+          },
+          resetPassword: function(email, newPass){
+              const r = /^(?=.*[A-Z])(?=.*\d)(?=.*[._@]).{8,}$/;
+              if (!r.test(newPass)) return { ok:false, msg:'Password must be at least 8 characters, include an uppercase letter, a number and a symbol (._@).' };
+              let users = JSON.parse(localStorage.getItem(KEY_USERS) || '[]');
+              const idx = users.findIndex(u => u.email === email);
+              if (idx === -1) return { ok:false, msg:'Email not found' };
+              users[idx].password = newPass;
+              localStorage.setItem(KEY_USERS, JSON.stringify(users));
+              return { ok:true };
+          },
+          validateLogin: function(email, password){
+              let users = JSON.parse(localStorage.getItem(KEY_USERS) || '[]');
+              return !!users.find(u => u.email === email && u.password === password);
+          }
+      };
+
+      $(document).ready(function(){ renderAuthButton(); bindAuthAction(); /* MoonAuth.ensureDefaultUser(); // enable during debugging if needed */ });
+  })();
+  </script>
+
+  <!-- ====== login page specific script ====== -->
+  <script>
+  $(function(){
+    // If already logged in, redirect to homepage
+    if (window.MoonAuth) MoonAuth.redirectIfLoggedIn();
+
+    // Read redirect parameter if present
+    const params = new URLSearchParams(window.location.search);
+    const redirectTo = params.get('redirect');
+
+    $('#showSignUpBtn').click(function(){ $('#signup-section').show(); $('#reset-section').hide(); });
+    $('#showResetBtn').click(function(){ $('#reset-section').show(); $('#signup-section').hide(); });
+
+    $('#signUpBtn').click(function(){
+      const email = $('#newEmail').val().trim();
+      const password = $('#newPassword').val().trim();
+      if (!email || !password) { $('#info').text('Please enter email and password'); return; }
+      const res = MoonAuth.signUp(email, password);
+      if (!res.ok) { alert(res.msg); return; }
+      // After successful registration, log in and redirect
+      MoonAuth.setLogin(email);
+      if (redirectTo) window.location.href = decodeURIComponent(redirectTo); else window.location.href = 'homepage.html';
+    });
+
+    $('#resetBtn').click(function(){
+      const email = $('#resetEmail').val().trim();
+      const newPass = $('#newResetPassword').val().trim();
+      const res = MoonAuth.resetPassword(email, newPass);
+      if (!res.ok) { alert(res.msg); return; }
+      alert('Password reset successful. Please log in with your new password.');
+      $('#reset-section').hide();
+    });
+
+    $('#loginBtn').click(function(){
+      const email = $('#email').val().trim();
+      const password = $('#password').val().trim();
+      if (!email || !password) { alert('Please enter email and password'); return; }
+      const ok = MoonAuth.validateLogin(email, password);
+      if (ok) {
+        MoonAuth.setLogin(email);
+        if (redirectTo) window.location.href = decodeURIComponent(redirectTo); else window.location.href = 'homepage.html';
+      } else {
+        alert('Wrong email or password');
+      }
+    });
+  });
+  </script>
+
+  <!-- fontawesome -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/js/all.min.js"></script>
+</body>
+</html>
